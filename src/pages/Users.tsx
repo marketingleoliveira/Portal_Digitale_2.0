@@ -185,10 +185,10 @@ const Users: React.FC = () => {
   };
 
   const handleResetPassword = async (userEmail: string, userName: string) => {
-    const temporaryPassword = generatePassword();
+    
     try {
       const { data, error } = await supabase.functions.invoke('reset-user-password', {
-        body: { email: userEmail, password: temporaryPassword }
+        body: { email: userEmail }
       });
 
       if (error) throw error;
@@ -196,7 +196,7 @@ const Users: React.FC = () => {
 
       toast({
         title: 'Senha resetada',
-        description: `A senha de ${userName} foi alterada para: ${temporaryPassword}`,
+        description: "Senha redefinida com sucesso.",
       });
     } catch (error: any) {
       console.error('Error resetting password:', error);

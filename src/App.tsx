@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { NotificationProvider } from "@/contexts/NotificationContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -21,7 +21,7 @@ import Dashboard from "./pages/Dashboard";
 
 import Products from "./pages/Products";
 import ProductDetails from "./pages/ProductDetails";
-import Categories from "./pages/Categories";
+
 import Users from "./pages/Users";
 import InactiveUsers from "./pages/InactiveUsers";
 import Downloads from "./pages/Downloads";
@@ -120,7 +120,7 @@ const App = () => (
                   <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                   <Route path="/produtos" element={<ProtectedRoute><Products /></ProtectedRoute>} />
                   <Route path="/produtos/:id" element={<ProtectedRoute><ProductDetails /></ProtectedRoute>} />
-                  <Route path="/categorias" element={<ProtectedRoute allowedRoles={['dev', 'admin', 'criacao', 'diretoria', 'gerente']}><Categories /></ProtectedRoute>} />
+                  <Route path="/categorias" element={<ProtectedRoute allowedRoles={['dev', 'admin', 'criacao', 'diretoria', 'gerente']}><Navigate to="/arquivos" replace /></ProtectedRoute>} />
                   <Route path="/usuarios" element={<ProtectedRoute allowedRoles={['dev', 'admin', 'diretoria', 'gerente']}><Users /></ProtectedRoute>} />
                   <Route path="/inativos" element={<ProtectedRoute allowedRoles={['dev', 'admin', 'diretoria', 'gerente']}><InactiveUsers /></ProtectedRoute>} />
                   <Route path="/equipe" element={<ProtectedRoute><Team /></ProtectedRoute>} />

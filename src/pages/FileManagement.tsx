@@ -1,3 +1,5 @@
+import Categories from '@/pages/Categories';
+import { hasFullAccess } from '@/types/auth';
 import React, { useEffect, useState } from 'react';
 import DashboardLayout from '@/components/layouts/DashboardLayout';
 import ScheduledFileActions, { ScheduledFilesPanel } from '@/components/ScheduledFileActions';
@@ -79,6 +81,11 @@ interface Category {
 
 const FileManagement: React.FC = () => {
   const { user } = useAuth();
+
+  // PORTAL_FILES_TABS_V2
+  const [activeFilesTab, setActiveFilesTab] =
+    useState<'files' | 'categories'>('files');
+
   const [files, setFiles] = useState<FileItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
@@ -898,6 +905,53 @@ const FileManagement: React.FC = () => {
 
   return (
     <DashboardLayout>
+
+      {hasFullAccess(user?.role) && (
+        <div className="flex items-center gap-2 border-b pb-3 mb-5">
+
+          <Button
+            type="button"
+            size="sm"
+            variant={activeFilesTab === 'files'
+              ? 'default' : 'outline'}
+            aria-pressed={activeFilesTab === 'files'}
+            onClick={() => setActiveFilesTab('files')}
+          >
+            Arquivos
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            variant={activeFilesTab === 'categories'
+              ? 'default' : 'outline'}
+            aria-pressed={activeFilesTab === 'categories'}
+            onClick={() => setActiveFilesTab('categories')}
+          >
+            Categorias
+          </Button>
+
+        </div>
+      )}
+
+      {activeFilesTab === 'categories' &&
+        hasFullAccess(user?.role) && (
+
+          <Categories
+            embedded
+            onChanged={() => {
+              void fetchCategories();
+              void fetchSubcategories();
+              void fetchFiles();
+            }}
+          />
+
+      )}
+
+      <div hidden={
+        activeFilesTab === 'categories' &&
+        hasFullAccess(user?.role)
+      }>
       <div className="space-y-6 animate-fade-in">
         {/* Header */}
         <div className="flex flex-col sm:flex-row justify-between gap-4">
@@ -1207,7 +1261,7 @@ const FileManagement: React.FC = () => {
                   </Select>
                   {categories.length === 0 && (
                     <p className="text-xs text-muted-foreground">
-                      Cadastre categorias no menu Categorias primeiro
+                      Cadastre categorias na aba Categorias desta página
                     </p>
                   )}
                 </div>
@@ -1793,6 +1847,7 @@ const FileManagement: React.FC = () => {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+      </div>
       </div>
     </DashboardLayout>
   );

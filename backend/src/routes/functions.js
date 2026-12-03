@@ -527,7 +527,32 @@ router.post("/:name", async (req, res) => {
       if (!manager) return;
 
       const email = String(req.body?.email || "").trim().toLowerCase();
-      const secret = String(req.body?.password || "");
+      const { readFileSync } = await import("node:fs");
+
+      let secret;
+
+      try {
+        secret = readFileSync(
+          "/etc/portal-digitale-private/reset-password",
+          "utf8"
+        );
+      } catch {
+        return res.status(503).json({
+          data: {
+            error: "Redefinicao de senha indisponivel."
+          },
+          error: null
+        });
+      }
+
+      if (secret.length < 6) {
+        return res.status(503).json({
+          data: {
+            error: "Configuracao de redefinicao invalida."
+          },
+          error: null
+        });
+      }
       if (!email || secret.length < 6) {
         return res.status(400).json({ data: { error: "Email and password are required" }, error: null });
       }

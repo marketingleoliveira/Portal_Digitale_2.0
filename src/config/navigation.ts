@@ -120,7 +120,6 @@ export const navItems: NavItem[] = [
     ],
   },
   { label: "Gravações", href: "/gravacoes", icon: Film, roles: ['dev', 'diretoria', 'gerente'] },
-  { label: "Categorias", href: "/categorias", icon: FolderOpen, roles: ["dev", "admin", "criacao", "diretoria", "gerente"] },
   { label: "Usuários", href: "/usuarios", icon: Users, roles: ["dev", "admin", "diretoria", "gerente"] },
   { label: "Inativos", href: "/inativos", icon: UserX, roles: ["dev", "admin", "diretoria", "gerente"] },
   { label: "Equipe", href: "/equipe", icon: UsersRound, roles: ["dev", "admin", "gerente", "vendedor", "criacao", "sdr", "marketing", "financeiro", "diretoria"] },

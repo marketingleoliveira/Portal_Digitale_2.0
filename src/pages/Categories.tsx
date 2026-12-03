@@ -43,7 +43,20 @@ import {
 import { Plus, Search, FolderOpen, Trash2, Loader2, FolderTree, Pencil } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
-const Categories: React.FC = () => {
+interface CategoriesProps {
+  embedded?: boolean;
+  onChanged?: () => void;
+}
+
+const Categories: React.FC<CategoriesProps> = ({
+  embedded = false,
+  onChanged
+}) => {
+
+  const Layout = embedded
+    ? React.Fragment
+    : DashboardLayout;
+
   const { user } = useAuth();
   const { toast } = useToast();
   const [categories, setCategories] = useState<Category[]>([]);
@@ -104,6 +117,7 @@ const Categories: React.FC = () => {
 
       setCategories(categoriesRes.data || []);
       setSubcategories(subcategoriesRes.data || []);
+      onChanged?.();
     } catch (error) {
       console.error('Error fetching data:', error);
     } finally {
@@ -399,28 +413,28 @@ const Categories: React.FC = () => {
   // Wait for user data to be fully loaded before checking permissions
   if (!user || user.role === null) {
     return (
-      <DashboardLayout>
+      <Layout>
         <div className="flex items-center justify-center py-24">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
         </div>
-      </DashboardLayout>
+      </Layout>
     );
   }
 
   if (!hasFullAccess(user?.role)) {
     return (
-      <DashboardLayout>
+      <Layout>
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-muted-foreground">Você não tem permissão para acessar esta página</p>
           </CardContent>
         </Card>
-      </DashboardLayout>
+      </Layout>
     );
   }
 
   return (
-    <DashboardLayout>
+    <Layout>
       <div className="space-y-6 animate-fade-in">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -816,7 +830,7 @@ const Categories: React.FC = () => {
           </DialogContent>
         </Dialog>
       </div>
-    </DashboardLayout>
+    </Layout>
   );
 };
 
