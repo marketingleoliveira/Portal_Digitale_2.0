@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNotificationContext } from "@/contexts/NotificationContext";
-import { useUserPresence } from "@/hooks/useUserPresence";
 import { useNewUpdates } from "@/hooks/useNewUpdates";
 import { useActiveMeetings } from "@/hooks/useActiveMeetings";
 import Logo from "@/components/Logo";
@@ -96,9 +95,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   // Location tracking for all users
   useLocationTracking();
 
-  // User presence tracking
-  useUserPresence();
-
   const { unreadCount, newAlerts, showBanner, setShowBanner, dismissAlert, dismissAllAlerts } =
     useNotificationContext();
   const { hasNewUpdates, markAsViewed } = useNewUpdates();
@@ -160,7 +156,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
       label: "Gestão e Administração",
       names: [
         "Usuários", "Equipe", "Inativos", "Relatórios", "Atualizações",
-        "Configurações ERP",
+        "Configurações ERP", "Consulta de CNPJ",
       ],
     },
   ];

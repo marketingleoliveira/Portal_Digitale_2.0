@@ -118,6 +118,7 @@ const App = () => (
                     }
                   />
                   <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+                  <Route path="/consulta-cnpj/*" element={<Navigate to="/dashboard" replace />} />
                   <Route path="/produtos" element={<ProtectedRoute><Products /></ProtectedRoute>} />
                   <Route path="/produtos/:id" element={<ProtectedRoute><ProductDetails /></ProtectedRoute>} />
                   <Route path="/categorias" element={<ProtectedRoute allowedRoles={['dev', 'admin', 'criacao', 'diretoria', 'gerente']}><Navigate to="/arquivos" replace /></ProtectedRoute>} />

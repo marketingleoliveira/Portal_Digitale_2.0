@@ -2,6 +2,7 @@ import express from "express";
 import jwt from "jsonwebtoken";
 
 import { db } from "../database.js";
+import { isManagedActivityAccount } from "../lib/activity-session-pulse.mjs";
 import { config } from "../config.js";
 
 const router = express.Router();
@@ -61,6 +62,9 @@ router.post("/", async (req, res) => {
     if (!userId) {
       return res.sendStatus(401);
     }
+
+    // A tab closing must not stop the account's other tabs or alter old rows.
+    if (await isManagedActivityAccount(db, String(userId))) return res.sendStatus(204);
 
     const {
       sessionId,

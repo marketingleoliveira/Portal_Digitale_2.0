@@ -16,6 +16,7 @@ import internalLivekitVoiceRoutes from "./routes/internal-livekit-voice.js";
 import recordingRoutes from "./routes/recordings.js";
 import locationRoutes from "./routes/location.js";
 import presenceUnloadRoutes from "./routes/presence-unload.js";
+import { mountActivitySessionPulse } from "./routes/activity-session-pulse.js";
 import passwordChangeRoutes from "./routes/password-change.js";
 import dataRoutes from "./routes/data.js";
 import leadsDirectRoutes from "./routes/leads-direct.js";
@@ -104,6 +105,11 @@ app.get("/api/health", async (_req, res) => {
 
 app.use("/api/auth/password", passwordChangeRoutes);
 app.use("/api/auth", authRoutes);
+// Consulta de CNPJ desativada. Os dados e a implementação permanecem preservados.
+app.use("/api/consulta-cnpj", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  return res.status(410).json({ error: "Consulta de CNPJ desativada." });
+});
 
 // Estado do backup: acesso autenticado, nunca publica arquivos do servidor.
 app.get("/api/admin/backup-status", requireAuth, async (req, res) => {
@@ -162,6 +168,7 @@ app.use("/api/training-journey-test-v2", trainingJourneyTestRoutes);
 app.use("/api/training-assessments-v2", trainingAssessmentsV2Routes);
 app.use("/api/scheduled-files", scheduledFilesRoutes);
 app.use("/api/functions/presence-unload", presenceUnloadRoutes);
+mountActivitySessionPulse(app);
 app.use("/api/functions", functionRoutes);
 
 app.use((error, _req, res, _next) => {

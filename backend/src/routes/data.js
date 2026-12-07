@@ -7,6 +7,7 @@ import { userFromToken, tokenFrom } from "../lib/auth.js";
 import { decodeRows } from "../lib/rows.js";
 import { hydrateRows, getNestedValue } from "../lib/relations.js";
 import { emitTableChange } from "../lib/realtime.js";
+import { isManagedLegacyWrite } from "../lib/activity-session-pulse.mjs";
 import {
   canInsertRow,
   canUpdateRow,
@@ -1012,6 +1013,9 @@ router.post(
               crypto.randomUUID();
           }
 
+          if (await isManagedLegacyWrite(db, loggedUser, table, item)) {
+            return res.status(409).json({ data: null, error: { message: "session_managed_use_current_portal" } });
+          }
           if (
             !await canInsertRow(
               loggedUser,
@@ -1214,6 +1218,7 @@ router.post(
             ...(payload || {})
           };
 
+          if (await isManagedLegacyWrite(db, loggedUser, table, current)) continue;
           if (
             !await canUpdateRow(
               loggedUser,

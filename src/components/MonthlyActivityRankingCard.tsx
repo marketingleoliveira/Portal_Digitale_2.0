@@ -1,154 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { supabase } from '@/integrations/local/client';
+import React from 'react';
+import { useActivityRanking } from '@/hooks/useActivityRanking';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Loader2, Trophy, Clock } from 'lucide-react';
-import { AppRole } from '@/types/auth';
-
-interface UserActivity {
-  user_id: string;
-  full_name: string;
-  avatar_url: string | null;
-  total_duration: number;
-  region?: string | null;
-}
-
-interface ProfileWithRole {
-  id: string;
-  full_name: string;
-  avatar_url: string | null;
-  region?: string | null;
-  role?: AppRole;
-}
-
-const getMonthStart = () => {
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  monthStart.setHours(0, 0, 0, 0);
-  return monthStart;
-};
 
 const MonthlyActivityRankingCard: React.FC = () => {
-  const [ranking, setRanking] = useState<UserActivity[]>([]);
-  const [loading, setLoading] = useState(true);
-  const sessionsRef = useRef<any[]>([]);
-  const profilesRef = useRef<ProfileWithRole[]>([]);
-  const onlineUsersRef = useRef<Set<string>>(new Set());
-
-  useEffect(() => {
-    fetchData();
-    const refetchInterval = setInterval(fetchData, 30000);
-    return () => clearInterval(refetchInterval);
-  }, []);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('monthly-activity-ranking-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_activity_sessions' }, (payload) => {
-        if (payload.eventType === 'INSERT') {
-          sessionsRef.current = [...sessionsRef.current, payload.new];
-        } else if (payload.eventType === 'UPDATE') {
-          sessionsRef.current = sessionsRef.current.map(s => s.id === payload.new.id ? payload.new : s);
-        } else if (payload.eventType === 'DELETE') {
-          sessionsRef.current = sessionsRef.current.filter(s => s.id !== payload.old.id);
-        }
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_presence' }, (payload: any) => {
-        const newData = payload.new;
-        if (newData?.is_online) {
-          const lastSeen = new Date(newData.last_seen).getTime();
-          if (Date.now() - lastSeen < 30000) onlineUsersRef.current.add(newData.user_id);
-          else onlineUsersRef.current.delete(newData.user_id);
-        } else if (newData?.user_id) {
-          onlineUsersRef.current.delete(newData.user_id);
-        }
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, []);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (profilesRef.current.length > 0) calculateRanking();
-    }, 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const fetchData = async () => {
-    try {
-      const monthStart = getMonthStart();
-      const thirtySecondsAgo = new Date(Date.now() - 30 * 1000).toISOString();
-
-      const [profilesRes, rolesRes, sessionsRes, presenceRes] = await Promise.all([
-        supabase.from('profiles').select('id, full_name, avatar_url, region').eq('is_active', true),
-        supabase.from('user_roles').select('user_id, role'),
-        supabase
-          .from('user_activity_sessions')
-          .select('user_id, session_start, session_end, duration_seconds')
-          .gte('session_start', monthStart.toISOString()),
-        supabase
-          .from('user_presence')
-          .select('user_id, is_online, last_seen')
-          .eq('is_online', true)
-          .gte('last_seen', thirtySecondsAgo),
-      ]);
-
-      const eligibleUserIds = new Set((rolesRes.data || []).filter(r => r.role !== 'dev').map(r => r.user_id));
-      const roleMap = new Map((rolesRes.data || []).map(r => [r.user_id, r.role]));
-
-      if (profilesRes.data) {
-        profilesRef.current = profilesRes.data
-          .filter(p => eligibleUserIds.has(p.id))
-          .map(p => ({ ...p, role: roleMap.get(p.id) as AppRole }));
-      }
-      if (sessionsRes.data) sessionsRef.current = sessionsRes.data;
-      if (presenceRes.data) onlineUsersRef.current = new Set(presenceRes.data.map(p => p.user_id));
-
-      calculateRanking();
-    } catch (error) {
-      console.error('Error fetching monthly activity data:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const calculateRanking = () => {
-    const now = Date.now();
-    const userDurations = new Map<string, number>();
-    const MAX_SESSION_SECONDS = 10 * 60 * 60;
-
-    sessionsRef.current.forEach(session => {
-      if (!profilesRef.current.some(p => p.id === session.user_id)) return;
-      const sessionStart = new Date(session.session_start).getTime();
-      let duration: number;
-      if (!session.session_end) {
-        if (onlineUsersRef.current.has(session.user_id)) {
-          duration = Math.floor((now - sessionStart) / 1000);
-        } else {
-          duration = Math.min(Math.floor((now - sessionStart) / 1000), MAX_SESSION_SECONDS);
-        }
-      } else {
-        const sessionEnd = new Date(session.session_end).getTime();
-        duration = Math.max(0, Math.floor((sessionEnd - sessionStart) / 1000));
-      }
-      duration = Math.min(duration, MAX_SESSION_SECONDS);
-      userDurations.set(session.user_id, (userDurations.get(session.user_id) || 0) + duration);
-    });
-
-    const rankingData: UserActivity[] = profilesRef.current
-      .map(profile => ({
-        user_id: profile.id,
-        full_name: profile.full_name,
-        avatar_url: profile.avatar_url,
-        region: profile.region,
-        total_duration: userDurations.get(profile.id) || 0,
-      }))
-      .filter(u => u.total_duration > 0)
-      .sort((a, b) => b.total_duration - a.total_duration)
-      .slice(0, 3);
-
-    setRanking(rankingData);
-  };
+  const {ranking,loading,error} = useActivityRanking('month');
 
   const formatDuration = (seconds: number) => {
     const hours = Math.floor(seconds / 3600);
@@ -193,7 +50,9 @@ const MonthlyActivityRankingCard: React.FC = () => {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {ranking.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Tempo de sessão registrado no Portal · horário de Brasília</p>
+        {error && <p role="status" className="text-xs text-muted-foreground">Não foi possível atualizar o ranking agora.</p>}
+        {ranking.length === 0 && !error ? (
           <p className="text-sm text-muted-foreground text-center py-4">
             Nenhuma atividade registrada neste mês
           </p>
