@@ -1,3 +1,6 @@
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync as pixelReadMode} from 'node:fs';
+const pixelEnabled=()=>{try{return pixelReadMode('/var/lib/pixel-control/mode','utf8').trim()==='running'}catch{return false}};
 // DIGITALE_DISCOVERY_SERVICE_V1 — pesquisa independente da validacao e entrega.
 // Sem envios de e-mail, sem abordagem de clientes e sem aprovacao automatica.
 import {db} from '/var/www/Portal-Digitale-2.0/backend/src/database.js';
@@ -18,7 +21,19 @@ try{
   while(!stopping){
     try{
       const settings=await getSettings(db);
-      if(!settings.enabled){await delay(15000);continue;}
+// PIXEL_CONTROL_PRIORITY_V2
+
+      if(!pixelEnabled() || !settings.enabled){
+        await delay(5000);
+        continue;
+      }
+
+      const research=new DatabaseSync('/var/lib/digitale-pixel-research/research.sqlite3',{readOnly:true});
+      let wait;
+      try{wait=research.prepare('SELECT MIN(available_after)-unixepoch() AS seconds FROM providers').get()?.seconds;}finally{research.close();}
+      if(wait>0){await delay(Math.min(wait,15)*1000);continue;}
+
+      if(!pixelEnabled()||!settings.enabled){await delay(15000);continue;}
       const [[runtime]]=await db.execute('SELECT query_cursor,provider_retry_at FROM prospecting_auto_runtime WHERE id=1');
       if(!runtime){await delay(30000);continue;}
       // A espera do worker antigo nao deve paralisar esta fila independente.
@@ -26,7 +41,17 @@ try{
 
       const [[queue]]=await db.execute("SELECT SUM(status='discovered') AS new_candidates FROM prospecting_auto_candidates");
       // Backpressure: descobrir continuamente, sem soterrar a verificacao.
-      if(Number(queue?.new_candidates||0)>=120){await delay(15000);continue;}
+      
+      if(Number(queue?.new_candidates||0)>=120){
+        console.log(JSON.stringify({
+          event:'pixel_waiting_validation',
+          pending:Number(queue.new_candidates),
+          limit:120
+        }));
+        await delay(5000);
+        continue;
+      }
+
       const cursor=Number(runtime.query_cursor||0);
       const id=crypto.randomUUID();
       await db.execute('INSERT INTO prospecting_auto_runs(id) VALUES(?)',[id]);

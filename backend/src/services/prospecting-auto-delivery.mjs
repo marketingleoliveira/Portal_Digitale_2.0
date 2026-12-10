@@ -302,10 +302,5 @@ export async function deliverVerified(db,p,candidateId=null,{clock=()=>new Date(
 }
 
 export function deliveryQuota(allowance,now=new Date(),external=false,settings=DEFAULT_SETTINGS){
- const total=allowance.totalDay??allowance.day;
- if(!settings.enabled||!windowAt(now).open||total>=settings.daily_target)return 0;
- // DIGITALE_EXTERNAL_QUOTA_FIX_V1
-  const remainingDaily = Math.max(0, settings.daily_target-total);
-  if (external) return remainingDaily;
-  return Math.max(0, Math.min(settings.hourly_target-allowance.hour, remainingDaily));
+  return settings.enabled ? 1 : 0;
 }

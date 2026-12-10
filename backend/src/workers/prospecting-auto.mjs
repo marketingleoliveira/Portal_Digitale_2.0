@@ -1,3 +1,5 @@
+import {readFileSync as pixelReadMode} from 'node:fs';
+const pixelEnabled=()=>{try{return pixelReadMode('/var/lib/pixel-control/mode','utf8').trim()==='running'}catch{return false}};
 import {isOutsideProfileCnpj} from '../services/prospecting-lost-filter.mjs';
 import {getSettings} from '../services/digitale-ai-settings.mjs';
 import {refreshClientStatuses} from '../services/digitale-ai-clients.mjs';
@@ -201,7 +203,7 @@ try {
     }
     await refreshClientStatuses(db);
     await db.execute('UPDATE prospecting_auto_runtime SET heartbeat_at=UTC_TIMESTAMP(6),status=?,next_run_at=? WHERE id=1',[!settings.enabled?'paused':windowAt().open?'running':'outside_window',settings.enabled&&windowAt().open?null:sqlDate(nextRun())]);
-    if(settings.enabled&&windowAt().open){
+    if(pixelEnabled()&&settings.enabled&&windowAt().open){
       await db.execute('UPDATE ia_digitale_control SET claimed_at=UTC_TIMESTAMP(6),requested_at=NULL,requested_by=NULL WHERE id=1 AND requested_at IS NOT NULL');
       await cycle();
     }
