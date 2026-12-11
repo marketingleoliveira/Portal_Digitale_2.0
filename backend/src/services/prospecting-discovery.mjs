@@ -148,13 +148,7 @@ async function enrichPixel(plan) {
         const phoneKnown=phoneFields.every(k=>Object.prototype.hasOwnProperty.call(data,k));
         const phoneAbsent=phoneKnown&&phoneFields.every(k=>data[k]===null||String(data[k]).trim()==='');
         if(phoneAbsent){
-          db.exec('BEGIN IMMEDIATE');
-          try{
-            db.prepare("UPDATE research SET status='rejected',last_reason='telefone_ausente_base_cadastral',updated_at=unixepoch() WHERE cnpj=? AND status='researching'").run(row.cnpj);
-            db.prepare("UPDATE attempts SET status='rejected',reason='telefone_ausente_base_cadastral',finished_at=unixepoch() WHERE id=? AND status='running'").run(plan.attemptId);
-            db.exec('COMMIT');
-          }catch(e){db.exec('ROLLBACK');throw e;}
-          return {...plan,phoneRejected:true};
+          console.log(JSON.stringify({event:'pixel_contato_pendente',cnpj:row.cnpj}));
         }
         row.legal_name = legal;
         row.trade_name = trade || row.trade_name;
@@ -324,7 +318,8 @@ function pixelSearchPlan(cursor, settings, fallback) {
       WHERE status IN ('pending','retry')
         AND next_attempt_at<=unixepoch()
         AND uf IN (${states.map(()=>'?').join(',')})
-      ORDER BY fitness_hint DESC,
+      ORDER BY CASE WHEN last_reason='contato_pendente_investigacao_complementar' THEN 0 ELSE 1 END,
+               fitness_hint DESC,
                CASE WHEN status='pending' THEN 0 ELSE 1 END,
                COALESCE(commercial_score,0) DESC,
                score DESC,
