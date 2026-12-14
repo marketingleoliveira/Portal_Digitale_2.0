@@ -3,6 +3,7 @@ import { hasFullAccess } from '@/types/auth';
 import React, { useEffect, useState } from 'react';
 import DashboardLayout from '@/components/layouts/DashboardLayout';
 import ScheduledFileActions, { ScheduledFilesPanel } from '@/components/ScheduledFileActions';
+import MarketingArtworkPicker from '@/components/MarketingArtworkPicker';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -80,7 +81,7 @@ interface Category {
 }
 
 const FileManagement: React.FC = () => {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
 
   // PORTAL_FILES_TABS_V2
   const [activeFilesTab, setActiveFilesTab] =
@@ -222,15 +223,18 @@ const FileManagement: React.FC = () => {
     }
   };
 
+  const addFilesToUpload = (newFiles: File[]) => {
+    if (!newFiles.length) return;
+    setSelectedFiles(prev => [...prev, ...newFiles]);
+    if (!selectedFiles.length && newFiles.length === 1) {
+      setFormData(prev => prev.name ? prev : ({ ...prev, name: newFiles[0].name.replace(/\.[^/.]+$/, '') }));
+    }
+  };
+
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (files && files.length > 0) {
-      const newFiles = Array.from(files);
-      setSelectedFiles(prev => [...prev, ...newFiles]);
-      if (!formData.name && newFiles.length === 1) {
-        setFormData(prev => ({ ...prev, name: newFiles[0].name.replace(/\.[^/.]+$/, '') }));
-      }
-    }
+    if (files) addFilesToUpload(Array.from(files));
+    e.target.value = '';
   };
 
   const removeSelectedFile = (index: number) => {
@@ -1201,6 +1205,7 @@ const FileManagement: React.FC = () => {
                       onChange={handleFileSelect}
                     />
                   </label>
+                  <MarketingArtworkPicker token={session?.access_token || ''} disabled={uploading} onAdd={addFilesToUpload} />
                 </div>
 
                 {/* Name - only show for single file */}

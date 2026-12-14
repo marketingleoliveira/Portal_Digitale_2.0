@@ -2,9 +2,11 @@ import express from "express";
 import multer from "multer";
 import fs from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 import crypto from "node:crypto";
 import { db } from "../database.js";
 import { config } from "../config.js";
+import { marketingSource, marketingScheduleId } from "./marketing-scheduled-source.mjs";
 import { requireAuth } from "../lib/auth.js";
 
 const router = express.Router();
@@ -91,14 +93,60 @@ router.get("/", async (_req, res) => {
   }
 });
 
-router.post("/", uploader.array("files", 10), async (req, res) => {
-  const files = req.files || [];
+const marketing = marketingSource();
+router.get("/marketing", async (req, res) => {
   try {
-    await ensureScheduledSchema();
+    res.json({ data: await marketing.list(req.query.date) });
+  } catch (error) {
+    res.status(error.status || 502).json({ error: { message: error.status ? error.message : "Marketing indisponível" } });
+  }
+});
 
+router.get("/marketing/uploads", async (req, res) => {
+  try {
+    res.json(await marketing.uploads(req.query.date, req.query.page));
+  } catch (error) {
+    res.status(error.status || 502).json({ error: { message: error.status ? error.message : "Marketing indisponível" } });
+  }
+});
+
+// Read-only: both listing and originals require the existing portal role check.
+const serveMarketingArt = byUpload => async (req, res) => {
+  let dir;
+  const remove = async () => {
+    if (dir) await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  };
+  try {
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), "portal-marketing-art-"));
+    const file = byUpload
+      ? await marketing.stageUpload(req.query.date, req.params.id, dir, req.query.size, req.query.mime)
+      : (await marketing.stage(req.query.date, [req.params.id], dir))[0];
+    res.set("Cache-Control", "private, no-store");
+    res.set("X-Content-Type-Options", "nosniff");
+    res.type(file.mimetype);
+    const handle = await fs.open(file.path, "r");
+    // Hold an open descriptor so the isolated copy can be removed before serving.
+    await remove();
+    const { pipeline } = await import("node:stream/promises");
+    res.set("Content-Length", String(file.size));
+    await pipeline(handle.createReadStream(), res);
+  } catch (error) {
+    await remove();
+    if (!res.headersSent && !res.destroyed) {
+      res.removeHeader("Content-Length");
+      res.status(error.status || 502).json({ error: { message: error.status ? error.message : "Não foi possível carregar a arte." } });
+    }
+  }
+};
+router.get("/marketing/uploads/:id/art", serveMarketingArt(true));
+router.get("/marketing/:id/art", serveMarketingArt(false));
+
+async function saveSchedule(req, res, marketingImport = false) {
+  let files = req.files || [];
+  try {
     const date = new Date(String(req.body.scheduled_at || ""));
     if (
-      !files.length ||
+      (!marketingImport && !files.length) ||
       !Number.isFinite(date.getTime()) ||
       date.getTime() < Date.now() + 60000
     ) {
@@ -127,10 +175,12 @@ router.post("/", uploader.array("files", 10), async (req, res) => {
     const subcategory = String(req.body.subcategory_id || "").slice(0, 36);
     const scheduledAt = date.toISOString().slice(0, 23).replace("T", " ");
 
-    if (files.length === 1 && !name) {
+    if (marketingImport) files = await marketing.stage(req.body.marketing_date, req.body.marketing_ids, stagingDir);
+    if (files.length === 1 && !name && !marketingImport) {
       throw new Error("Informe o nome do arquivo");
     }
 
+    await ensureScheduledSchema();
     const connection = await db.getConnection();
 
     try {
@@ -138,7 +188,7 @@ router.post("/", uploader.array("files", 10), async (req, res) => {
 
       for (const file of files) {
         const displayName = files.length === 1
-          ? name
+          ? (name || path.parse(file.originalname).name.slice(0, 255))
           : path.parse(file.originalname).name.slice(0, 255);
 
         await connection.execute(`
@@ -149,7 +199,7 @@ router.post("/", uploader.array("files", 10), async (req, res) => {
             file_size, created_by, scheduled_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
-          crypto.randomUUID(),
+          marketingImport ? marketingScheduleId(file.marketingId, scheduledAt) : crypto.randomUUID(),
           displayName,
           file.filename,
           file.originalname.slice(0, 255),
@@ -182,13 +232,18 @@ router.post("/", uploader.array("files", 10), async (req, res) => {
     const message = String(error.message || "");
     const invalid = /inválido|inválidas|Informe o nome/.test(message);
     console.error("SCHEDULE CREATE:", message);
-    res.status(invalid ? 400 : 500).json({
+    const duplicate = marketingImport && error.code === "ER_DUP_ENTRY";
+    const status = duplicate ? 409 : (error.status || (invalid ? 400 : 500));
+    res.status(status).json({
       error: {
-        message: invalid ? message : "Erro ao agendar arquivos"
+        message: duplicate ? "Uma das artes já está agendada para esse horário." :
+          (invalid || error.status ? message : "Erro ao agendar arquivos")
       }
     });
   }
-});
+}
+router.post("/", uploader.array("files", 10), (req, res) => saveSchedule(req, res));
+router.post("/marketing", (req, res) => saveSchedule(req, res, true));
 
 router.delete("/:id", async (req, res) => {
   try {
