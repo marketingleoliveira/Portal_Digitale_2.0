@@ -26,6 +26,8 @@ const Login: React.FC = () => {
   const [isSignup, setIsSignup] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const passwordToggleLabel = showPassword ? 'Ocultar senha' : 'Mostrar senha';
   const [fullName, setFullName] = useState('');
   const [loading, setLoading] = useState(false);
   const { signIn, user, loading: authLoading } = useAuth();
@@ -238,16 +240,32 @@ const Login: React.FC = () => {
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <Input
                     id="password"
-                    type="password"
+                    type={!isSignup && showPassword ? "text" : "password"}
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="pl-10"
+                    className={isSignup ? "pl-10" : "h-[46px] pl-10 pr-[52px] [&::-ms-reveal]:hidden"}
                     required
                     disabled={loading}
                     maxLength={72}
                     minLength={6}
                   />
+                  {!isSignup && (
+                    <button
+                      type="button"
+                      aria-controls="password"
+                      aria-label={passwordToggleLabel}
+                      title={passwordToggleLabel}
+                      onClick={() => setShowPassword((visible) => !visible)}
+                      className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-lg border-0 bg-transparent p-0 text-muted-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z" />
+                        <circle cx="12" cy="12" r="2.75" />
+                        {showPassword && <path d="m4 4 16 16" />}
+                      </svg>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -268,6 +286,7 @@ const Login: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setIsSignup(!isSignup);
+                  setShowPassword(false);
                   setFullName('');
                   setEmail('');
                   setPassword('');
